@@ -392,10 +392,11 @@ Please provide a JSON response with the following structure:
     }
   });
 
-  app.post("/api/ai/debt-strategy", async (req, res) => {
+  app.post("/api/ai/debt-strategy", isAuthenticated, async (req: any, res) => {
     try {
-      const income = await storage.getAllIncome();
-      const expenses = await storage.getAllExpenses();
+      const userId = req.user.claims.sub;
+      const income = await storage.getAllIncome(userId);
+      const expenses = await storage.getAllExpenses(userId);
       
       const totalIncome = income.reduce((sum, item) => sum + parseFloat(item.amount), 0);
       const totalExpenses = expenses.reduce((sum, item) => sum + parseFloat(item.amount), 0);

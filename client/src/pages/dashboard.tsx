@@ -1,10 +1,16 @@
-import { Settings, UserCircle, ChartLine } from "lucide-react";
+import { Settings, UserCircle, ChartLine, LogOut, Target } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import FinancialSummary from "@/components/financial-summary";
 import IncomeManager from "@/components/income-manager";
 import ExpenseManager from "@/components/expense-manager";
 import AIInsights from "@/components/ai-insights";
+import GoalPlanner from "@/components/goal-planner";
 
 export default function Dashboard() {
+  const { user } = useAuth();
+
   return (
     <div className="min-h-screen bg-surface">
       {/* Header */}
@@ -17,16 +23,19 @@ export default function Dashboard() {
               </div>
               <div>
                 <h1 className="text-2xl font-bold text-gray-900">MyBudgetBuddy</h1>
-                <p className="text-sm text-gray-600">AI-Powered Personal Finance</p>
+                <p className="text-sm text-gray-600">Welcome back, {user?.firstName || user?.email}</p>
               </div>
             </div>
             <div className="flex items-center space-x-4">
-              <button className="text-gray-600 hover:text-gray-900 transition-colors">
-                <Settings size={20} />
-              </button>
-              <button className="text-gray-600 hover:text-gray-900 transition-colors">
-                <UserCircle size={20} />
-              </button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => window.location.href = '/api/logout'}
+                className="text-gray-600 hover:text-gray-900"
+              >
+                <LogOut size={16} className="mr-2" />
+                Sign Out
+              </Button>
             </div>
           </div>
         </div>
@@ -36,18 +45,34 @@ export default function Dashboard() {
         {/* Financial Summary Cards */}
         <FinancialSummary />
 
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
-          {/* Left Column: Income & Expense Management */}
-          <div className="space-y-6">
-            <IncomeManager />
-            <ExpenseManager />
-          </div>
+        {/* Main Content Tabs */}
+        <Tabs defaultValue="budget" className="space-y-6">
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="budget">Budget & Expenses</TabsTrigger>
+            <TabsTrigger value="goals">Goal Planner</TabsTrigger>
+            <TabsTrigger value="insights">AI Insights</TabsTrigger>
+          </TabsList>
 
-          {/* Right Column: AI Insights */}
-          <div className="space-y-6">
+          <TabsContent value="budget" className="space-y-6">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
+              <div className="space-y-6">
+                <IncomeManager />
+                <ExpenseManager />
+              </div>
+              <div className="space-y-6">
+                <AIInsights />
+              </div>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="goals" className="space-y-6">
+            <GoalPlanner />
+          </TabsContent>
+
+          <TabsContent value="insights" className="space-y-6">
             <AIInsights />
-          </div>
-        </div>
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   );
