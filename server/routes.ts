@@ -3,10 +3,10 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertIncomeSchema, insertExpenseSchema } from "@shared/schema";
 import { z } from "zod";
-import OpenAI from "openai";
+import Anthropic from '@anthropic-ai/sdk';
 
-const openai = new OpenAI({ 
-  apiKey: process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY_ENV_VAR || "your-api-key-here"
+const anthropic = new Anthropic({
+  apiKey: process.env.ANTHROPIC_API_KEY,
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -147,23 +147,15 @@ Please provide a JSON response with the following structure:
   "recommendations": ["array of specific recommendations"]
 }`;
 
-      // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
-      const response = await openai.chat.completions.create({
-        model: "gpt-4o",
-        messages: [
-          {
-            role: "system",
-            content: "You are a financial advisor AI. Analyze the provided financial data and provide budget predictions and recommendations in JSON format."
-          },
-          {
-            role: "user",
-            content: prompt
-          }
-        ],
-        response_format: { type: "json_object" }
+      // the newest Anthropic model is "claude-3-7-sonnet-20250219" which was released February 24, 2025
+      const response = await anthropic.messages.create({
+        max_tokens: 1024,
+        messages: [{ role: 'user', content: prompt }],
+        model: 'claude-3-7-sonnet-20250219',
+        system: "You are a financial advisor AI. Analyze the provided financial data and provide budget predictions and recommendations in JSON format."
       });
 
-      const prediction = JSON.parse(response.choices[0].message.content);
+      const prediction = JSON.parse(response.content[0].type === 'text' ? response.content[0].text : '');
       res.json(prediction);
     } catch (error) {
       console.error("AI prediction error:", error);
@@ -192,23 +184,15 @@ Please provide a JSON response with the following structure:
   "totalPotentialSavings": number
 }`;
 
-      // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
-      const response = await openai.chat.completions.create({
-        model: "gpt-4o",
-        messages: [
-          {
-            role: "system",
-            content: "You are a financial advisor AI specializing in expense reduction. Provide practical, actionable tips for reducing expenses in JSON format."
-          },
-          {
-            role: "user",
-            content: prompt
-          }
-        ],
-        response_format: { type: "json_object" }
+      // the newest Anthropic model is "claude-3-7-sonnet-20250219" which was released February 24, 2025
+      const response = await anthropic.messages.create({
+        max_tokens: 1024,
+        messages: [{ role: 'user', content: prompt }],
+        model: 'claude-3-7-sonnet-20250219',
+        system: "You are a financial advisor AI specializing in expense reduction. Provide practical, actionable tips for reducing expenses in JSON format."
       });
 
-      const tips = JSON.parse(response.choices[0].message.content);
+      const tips = JSON.parse(response.content[0].type === 'text' ? response.content[0].text : '');
       res.json(tips);
     } catch (error) {
       console.error("AI expense tips error:", error);
@@ -246,23 +230,15 @@ Please provide a JSON response with the following structure:
   "recommendations": ["array of specific recommendations"]
 }`;
 
-      // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
-      const response = await openai.chat.completions.create({
-        model: "gpt-4o",
-        messages: [
-          {
-            role: "system",
-            content: "You are a financial advisor AI specializing in debt management. Provide practical debt paydown strategies in JSON format."
-          },
-          {
-            role: "user",
-            content: prompt
-          }
-        ],
-        response_format: { type: "json_object" }
+      // the newest Anthropic model is "claude-3-7-sonnet-20250219" which was released February 24, 2025
+      const response = await anthropic.messages.create({
+        max_tokens: 1024,
+        messages: [{ role: 'user', content: prompt }],
+        model: 'claude-3-7-sonnet-20250219',
+        system: "You are a financial advisor AI specializing in debt management. Provide practical debt paydown strategies in JSON format."
       });
 
-      const strategy = JSON.parse(response.choices[0].message.content);
+      const strategy = JSON.parse(response.content[0].type === 'text' ? response.content[0].text : '');
       res.json(strategy);
     } catch (error) {
       console.error("AI debt strategy error:", error);
