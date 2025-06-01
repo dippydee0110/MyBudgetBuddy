@@ -1,107 +1,197 @@
-import { incomeItems, expenseItems, type IncomeItem, type ExpenseItem, type InsertIncome, type InsertExpense } from "@shared/schema";
+import {
+  users,
+  incomeItems,
+  expenseItems,
+  goals,
+  actionPlans,
+  type User,
+  type UpsertUser,
+  type IncomeItem,
+  type ExpenseItem,
+  type Goal,
+  type ActionPlan,
+  type InsertIncome,
+  type InsertExpense,
+  type InsertGoal,
+  type InsertActionPlan,
+} from "@shared/schema";
+import { db } from "./db";
+import { eq } from "drizzle-orm";
 
 export interface IStorage {
+  // User operations (required for Replit Auth)
+  getUser(id: string): Promise<User | undefined>;
+  upsertUser(user: UpsertUser): Promise<User>;
+  
   // Income operations
-  getAllIncome(): Promise<IncomeItem[]>;
-  createIncome(income: InsertIncome): Promise<IncomeItem>;
-  updateIncome(id: number, income: InsertIncome): Promise<IncomeItem>;
-  deleteIncome(id: number): Promise<void>;
+  getAllIncome(userId: string): Promise<IncomeItem[]>;
+  createIncome(userId: string, income: InsertIncome): Promise<IncomeItem>;
+  updateIncome(id: number, userId: string, income: InsertIncome): Promise<IncomeItem>;
+  deleteIncome(id: number, userId: string): Promise<void>;
 
   // Expense operations
-  getAllExpenses(): Promise<ExpenseItem[]>;
-  createExpense(expense: InsertExpense): Promise<ExpenseItem>;
-  updateExpense(id: number, expense: InsertExpense): Promise<ExpenseItem>;
-  deleteExpense(id: number): Promise<void>;
+  getAllExpenses(userId: string): Promise<ExpenseItem[]>;
+  createExpense(userId: string, expense: InsertExpense): Promise<ExpenseItem>;
+  updateExpense(id: number, userId: string, expense: InsertExpense): Promise<ExpenseItem>;
+  deleteExpense(id: number, userId: string): Promise<void>;
+
+  // Goal operations
+  getAllGoals(userId: string): Promise<Goal[]>;
+  createGoal(userId: string, goal: InsertGoal): Promise<Goal>;
+  updateGoal(id: number, userId: string, goal: InsertGoal): Promise<Goal>;
+  deleteGoal(id: number, userId: string): Promise<void>;
+
+  // Action plan operations
+  createActionPlan(userId: string, actionPlan: InsertActionPlan): Promise<ActionPlan>;
+  getActionPlan(goalId: number, userId: string): Promise<ActionPlan | undefined>;
 }
 
-export class MemStorage implements IStorage {
-  private incomeItems: Map<number, IncomeItem>;
-  private expenseItems: Map<number, ExpenseItem>;
-  private currentIncomeId: number;
-  private currentExpenseId: number;
+export class DatabaseStorage implements IStorage {
+  // User operations (required for Replit Auth)
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
 
-  constructor() {
-    this.incomeItems = new Map();
-    this.expenseItems = new Map();
-    this.currentIncomeId = 1;
-    this.currentExpenseId = 1;
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          ...userData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return user;
   }
 
   // Income operations
-  async getAllIncome(): Promise<IncomeItem[]> {
-    return Array.from(this.incomeItems.values());
+  async getAllIncome(userId: string): Promise<IncomeItem[]> {
+    return await db.select().from(incomeItems).where(eq(incomeItems.userId, userId));
   }
 
-  async createIncome(insertIncome: InsertIncome): Promise<IncomeItem> {
-    const id = this.currentIncomeId++;
-    const income: IncomeItem = { 
-      id, 
-      description: insertIncome.description,
-      amount: insertIncome.amount 
-    };
-    this.incomeItems.set(id, income);
+  async createIncome(userId: string, insertIncome: InsertIncome): Promise<IncomeItem> {
+    const [income] = await db
+      .insert(incomeItems)
+      .values({ ...insertIncome, userId })
+      .returning();
     return income;
   }
 
-  async updateIncome(id: number, insertIncome: InsertIncome): Promise<IncomeItem> {
-    const existingIncome = this.incomeItems.get(id);
-    if (!existingIncome) {
+  async updateIncome(id: number, userId: string, insertIncome: InsertIncome): Promise<IncomeItem> {
+    const [income] = await db
+      .update(incomeItems)
+      .set(insertIncome)
+      .where(eq(incomeItems.id, id) && eq(incomeItems.userId, userId))
+      .returning();
+    
+    if (!income) {
       throw new Error(`Income item with id ${id} not found`);
     }
-    
-    const updatedIncome: IncomeItem = {
-      id,
-      description: insertIncome.description,
-      amount: insertIncome.amount
-    };
-    this.incomeItems.set(id, updatedIncome);
-    return updatedIncome;
+    return income;
   }
 
-  async deleteIncome(id: number): Promise<void> {
-    if (!this.incomeItems.has(id)) {
+  async deleteIncome(id: number, userId: string): Promise<void> {
+    const result = await db
+      .delete(incomeItems)
+      .where(eq(incomeItems.id, id) && eq(incomeItems.userId, userId));
+    
+    if (result.rowCount === 0) {
       throw new Error(`Income item with id ${id} not found`);
     }
-    this.incomeItems.delete(id);
   }
 
   // Expense operations
-  async getAllExpenses(): Promise<ExpenseItem[]> {
-    return Array.from(this.expenseItems.values());
+  async getAllExpenses(userId: string): Promise<ExpenseItem[]> {
+    return await db.select().from(expenseItems).where(eq(expenseItems.userId, userId));
   }
 
-  async createExpense(insertExpense: InsertExpense): Promise<ExpenseItem> {
-    const id = this.currentExpenseId++;
-    const expense: ExpenseItem = { 
-      id, 
-      description: insertExpense.description,
-      amount: insertExpense.amount 
-    };
-    this.expenseItems.set(id, expense);
+  async createExpense(userId: string, insertExpense: InsertExpense): Promise<ExpenseItem> {
+    const [expense] = await db
+      .insert(expenseItems)
+      .values({ ...insertExpense, userId })
+      .returning();
     return expense;
   }
 
-  async updateExpense(id: number, insertExpense: InsertExpense): Promise<ExpenseItem> {
-    const existingExpense = this.expenseItems.get(id);
-    if (!existingExpense) {
+  async updateExpense(id: number, userId: string, insertExpense: InsertExpense): Promise<ExpenseItem> {
+    const [expense] = await db
+      .update(expenseItems)
+      .set(insertExpense)
+      .where(eq(expenseItems.id, id) && eq(expenseItems.userId, userId))
+      .returning();
+    
+    if (!expense) {
       throw new Error(`Expense item with id ${id} not found`);
     }
-    
-    const updatedExpense: ExpenseItem = {
-      id,
-      description: insertExpense.description,
-      amount: insertExpense.amount
-    };
-    this.expenseItems.set(id, updatedExpense);
-    return updatedExpense;
+    return expense;
   }
 
-  async deleteExpense(id: number): Promise<void> {
-    if (!this.expenseItems.has(id)) {
+  async deleteExpense(id: number, userId: string): Promise<void> {
+    const result = await db
+      .delete(expenseItems)
+      .where(eq(expenseItems.id, id) && eq(expenseItems.userId, userId));
+    
+    if (result.rowCount === 0) {
       throw new Error(`Expense item with id ${id} not found`);
     }
-    this.expenseItems.delete(id);
+  }
+
+  // Goal operations
+  async getAllGoals(userId: string): Promise<Goal[]> {
+    return await db.select().from(goals).where(eq(goals.userId, userId));
+  }
+
+  async createGoal(userId: string, insertGoal: InsertGoal): Promise<Goal> {
+    const [goal] = await db
+      .insert(goals)
+      .values({ ...insertGoal, userId })
+      .returning();
+    return goal;
+  }
+
+  async updateGoal(id: number, userId: string, insertGoal: InsertGoal): Promise<Goal> {
+    const [goal] = await db
+      .update(goals)
+      .set({ ...insertGoal, updatedAt: new Date() })
+      .where(eq(goals.id, id) && eq(goals.userId, userId))
+      .returning();
+    
+    if (!goal) {
+      throw new Error(`Goal with id ${id} not found`);
+    }
+    return goal;
+  }
+
+  async deleteGoal(id: number, userId: string): Promise<void> {
+    const result = await db
+      .delete(goals)
+      .where(eq(goals.id, id) && eq(goals.userId, userId));
+    
+    if (result.rowCount === 0) {
+      throw new Error(`Goal with id ${id} not found`);
+    }
+  }
+
+  // Action plan operations
+  async createActionPlan(userId: string, insertActionPlan: InsertActionPlan): Promise<ActionPlan> {
+    const [actionPlan] = await db
+      .insert(actionPlans)
+      .values({ ...insertActionPlan, userId })
+      .returning();
+    return actionPlan;
+  }
+
+  async getActionPlan(goalId: number, userId: string): Promise<ActionPlan | undefined> {
+    const [actionPlan] = await db
+      .select()
+      .from(actionPlans)
+      .where(eq(actionPlans.goalId, goalId) && eq(actionPlans.userId, userId));
+    return actionPlan;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

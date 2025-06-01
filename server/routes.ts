@@ -1,29 +1,46 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertIncomeSchema, insertExpenseSchema } from "@shared/schema";
+import { insertIncomeSchema, insertExpenseSchema, insertGoalSchema } from "@shared/schema";
 import { z } from "zod";
 import Anthropic from '@anthropic-ai/sdk';
+import { setupAuth, isAuthenticated } from "./replitAuth";
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Income routes
-  app.get("/api/income", async (req, res) => {
+  // Auth middleware
+  await setupAuth(app);
+
+  // Auth routes
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
     try {
-      const income = await storage.getAllIncome();
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+  // Income routes
+  app.get("/api/income", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const income = await storage.getAllIncome(userId);
       res.json(income);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch income items" });
     }
   });
 
-  app.post("/api/income", async (req, res) => {
+  app.post("/api/income", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user.claims.sub;
       const validatedData = insertIncomeSchema.parse(req.body);
-      const income = await storage.createIncome(validatedData);
+      const income = await storage.createIncome(userId, validatedData);
       res.status(201).json(income);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -34,11 +51,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/income/:id", async (req, res) => {
+  app.put("/api/income/:id", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user.claims.sub;
       const id = parseInt(req.params.id);
       const validatedData = insertIncomeSchema.parse(req.body);
-      const income = await storage.updateIncome(id, validatedData);
+      const income = await storage.updateIncome(id, userId, validatedData);
       res.json(income);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -51,10 +69,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/income/:id", async (req, res) => {
+  app.delete("/api/income/:id", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user.claims.sub;
       const id = parseInt(req.params.id);
-      await storage.deleteIncome(id);
+      await storage.deleteIncome(id, userId);
       res.status(204).send();
     } catch (error) {
       if (error.message.includes("not found")) {
@@ -66,19 +85,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Expense routes
-  app.get("/api/expenses", async (req, res) => {
+  app.get("/api/expenses", isAuthenticated, async (req: any, res) => {
     try {
-      const expenses = await storage.getAllExpenses();
+      const userId = req.user.claims.sub;
+      const expenses = await storage.getAllExpenses(userId);
       res.json(expenses);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch expense items" });
     }
   });
 
-  app.post("/api/expenses", async (req, res) => {
+  app.post("/api/expenses", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user.claims.sub;
       const validatedData = insertExpenseSchema.parse(req.body);
-      const expense = await storage.createExpense(validatedData);
+      const expense = await storage.createExpense(userId, validatedData);
       res.status(201).json(expense);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -89,11 +110,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/expenses/:id", async (req, res) => {
+  app.put("/api/expenses/:id", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user.claims.sub;
       const id = parseInt(req.params.id);
       const validatedData = insertExpenseSchema.parse(req.body);
-      const expense = await storage.updateExpense(id, validatedData);
+      const expense = await storage.updateExpense(id, userId, validatedData);
       res.json(expense);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -106,10 +128,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/expenses/:id", async (req, res) => {
+  app.delete("/api/expenses/:id", isAuthenticated, async (req: any, res) => {
     try {
+      const userId = req.user.claims.sub;
       const id = parseInt(req.params.id);
-      await storage.deleteExpense(id);
+      await storage.deleteExpense(id, userId);
       res.status(204).send();
     } catch (error) {
       if (error.message.includes("not found")) {
@@ -120,11 +143,179 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // AI Insights routes
-  app.post("/api/ai/budget-prediction", async (req, res) => {
+  // Goal routes
+  app.get("/api/goals", isAuthenticated, async (req: any, res) => {
     try {
-      const income = await storage.getAllIncome();
-      const expenses = await storage.getAllExpenses();
+      const userId = req.user.claims.sub;
+      const goals = await storage.getAllGoals(userId);
+      res.json(goals);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch goals" });
+    }
+  });
+
+  app.post("/api/goals", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validatedData = insertGoalSchema.parse(req.body);
+      const goal = await storage.createGoal(userId, validatedData);
+      res.status(201).json(goal);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Invalid input data", errors: error.errors });
+      } else {
+        res.status(500).json({ message: "Failed to create goal" });
+      }
+    }
+  });
+
+  app.put("/api/goals/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const id = parseInt(req.params.id);
+      const validatedData = insertGoalSchema.parse(req.body);
+      const goal = await storage.updateGoal(id, userId, validatedData);
+      res.json(goal);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Invalid input data", errors: error.errors });
+      } else if ((error as Error).message.includes("not found")) {
+        res.status(404).json({ message: (error as Error).message });
+      } else {
+        res.status(500).json({ message: "Failed to update goal" });
+      }
+    }
+  });
+
+  app.delete("/api/goals/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const id = parseInt(req.params.id);
+      await storage.deleteGoal(id, userId);
+      res.status(204).send();
+    } catch (error) {
+      if ((error as Error).message.includes("not found")) {
+        res.status(404).json({ message: (error as Error).message });
+      } else {
+        res.status(500).json({ message: "Failed to delete goal" });
+      }
+    }
+  });
+
+  // AI Action Plan route
+  app.post("/api/goals/:id/action-plan", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const goalId = parseInt(req.params.id);
+      
+      // Get user's financial data
+      const income = await storage.getAllIncome(userId);
+      const expenses = await storage.getAllExpenses(userId);
+      const goals = await storage.getAllGoals(userId);
+      const goal = goals.find(g => g.id === goalId);
+      
+      if (!goal) {
+        return res.status(404).json({ message: "Goal not found" });
+      }
+      
+      const totalIncome = income.reduce((sum, item) => sum + parseFloat(item.amount), 0);
+      const totalExpenses = expenses.reduce((sum, item) => sum + parseFloat(item.amount), 0);
+      const surplus = totalIncome - totalExpenses;
+      
+      const prompt = `Based on the following financial situation and goal, create a detailed action plan in JSON format:
+
+Goal: ${goal.title}
+Goal Description: ${goal.description}
+Target Amount: $${goal.targetAmount || 'Not specified'}
+Target Date: ${goal.targetDate || 'Not specified'}
+
+Current Financial Situation:
+Monthly Income: $${totalIncome}
+Monthly Expenses: $${totalExpenses}
+Monthly Surplus: $${surplus}
+
+Income Sources: ${income.map(i => `${i.description}: $${i.amount}`).join(', ')}
+Expense Categories: ${expenses.map(e => `${e.description}: $${e.amount}`).join(', ')}
+
+Please provide a JSON response with the following structure:
+{
+  "actionPlan": {
+    "summary": "Brief overview of the strategy",
+    "steps": [
+      {
+        "step": number,
+        "title": "string",
+        "description": "string",
+        "timeframe": "string",
+        "estimatedSavings": number
+      }
+    ],
+    "budgetAdjustments": [
+      {
+        "category": "string",
+        "currentAmount": number,
+        "recommendedAmount": number,
+        "reasoning": "string"
+      }
+    ],
+    "affiliatedProducts": [
+      {
+        "category": "string",
+        "productType": "string",
+        "benefit": "string",
+        "estimatedValue": "string"
+      }
+    ],
+    "timeline": "string",
+    "successMetrics": ["array of metrics to track progress"]
+  }
+}`;
+
+      // the newest Anthropic model is "claude-3-7-sonnet-20250219" which was released February 24, 2025
+      const response = await anthropic.messages.create({
+        max_tokens: 2048,
+        messages: [{ role: 'user', content: prompt }],
+        model: 'claude-3-7-sonnet-20250219',
+        system: "You are a financial advisor AI specializing in goal-based financial planning. Create detailed, actionable plans that include specific product recommendations for achieving financial goals."
+      });
+
+      const actionPlanData = JSON.parse(response.content[0].type === 'text' ? response.content[0].text : '');
+      
+      // Save the action plan to database
+      const actionPlan = await storage.createActionPlan(userId, {
+        goalId,
+        planData: actionPlanData
+      });
+      
+      res.json(actionPlan);
+    } catch (error) {
+      console.error("AI action plan error:", error);
+      res.status(500).json({ message: "Failed to generate action plan" });
+    }
+  });
+
+  app.get("/api/goals/:id/action-plan", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const goalId = parseInt(req.params.id);
+      const actionPlan = await storage.getActionPlan(goalId, userId);
+      
+      if (!actionPlan) {
+        return res.status(404).json({ message: "Action plan not found" });
+      }
+      
+      res.json(actionPlan);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch action plan" });
+    }
+  });
+
+  // AI Insights routes
+  app.post("/api/ai/budget-prediction", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const income = await storage.getAllIncome(userId);
+      const expenses = await storage.getAllExpenses(userId);
       
       const totalIncome = income.reduce((sum, item) => sum + parseFloat(item.amount), 0);
       const totalExpenses = expenses.reduce((sum, item) => sum + parseFloat(item.amount), 0);
@@ -163,9 +354,10 @@ Please provide a JSON response with the following structure:
     }
   });
 
-  app.post("/api/ai/expense-tips", async (req, res) => {
+  app.post("/api/ai/expense-tips", isAuthenticated, async (req: any, res) => {
     try {
-      const expenses = await storage.getAllExpenses();
+      const userId = req.user.claims.sub;
+      const expenses = await storage.getAllExpenses(userId);
       
       const prompt = `Based on the following monthly expenses, provide specific tips for reducing costs in JSON format:
 
