@@ -131,8 +131,8 @@ export default function GoalPlanner() {
     const data: InsertGoal = {
       title: formData.title,
       description: formData.description,
-      targetAmount: formData.targetAmount ? formData.targetAmount : null,
-      targetDate: formData.targetDate ? new Date(formData.targetDate) : null,
+      targetAmount: formData.targetAmount && formData.targetAmount.trim() !== "" ? formData.targetAmount : null,
+      targetDate: formData.targetDate && formData.targetDate.trim() !== "" ? new Date(formData.targetDate) : null,
     };
 
     if (editingId) {
