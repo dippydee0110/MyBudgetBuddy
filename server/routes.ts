@@ -157,13 +157,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/goals", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
+      console.log("Goal creation request body:", JSON.stringify(req.body, null, 2));
       const validatedData = insertGoalSchema.parse(req.body);
       const goal = await storage.createGoal(userId, validatedData);
       res.status(201).json(goal);
     } catch (error) {
       if (error instanceof z.ZodError) {
+        console.log("Goal validation errors:", JSON.stringify(error.errors, null, 2));
         res.status(400).json({ message: "Invalid input data", errors: error.errors });
       } else {
+        console.error("Goal creation error:", error);
         res.status(500).json({ message: "Failed to create goal" });
       }
     }

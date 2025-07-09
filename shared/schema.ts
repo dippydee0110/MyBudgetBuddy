@@ -77,6 +77,7 @@ export const insertGoalSchema = createInsertSchema(goals).omit({
   userId: true,
   createdAt: true,
   updatedAt: true,
+  status: true, // Exclude status as it has a default value
 });
 
 export const insertActionPlanSchema = createInsertSchema(actionPlans).omit({
