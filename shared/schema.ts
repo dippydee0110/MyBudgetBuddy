@@ -77,7 +77,10 @@ export const insertGoalSchema = createInsertSchema(goals).omit({
   userId: true,
   createdAt: true,
   updatedAt: true,
-  status: true, // Exclude status as it has a default value
+  status: true,
+}).extend({
+  targetAmount: z.string().nullable().optional(),
+  targetDate: z.coerce.date().nullable().optional(),
 });
 
 export const insertActionPlanSchema = createInsertSchema(actionPlans).omit({
